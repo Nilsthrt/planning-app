@@ -11,6 +11,7 @@
 <meta name="description" content="Un calendrier simple, à remplir en couleurs.">
 <link rel="apple-touch-icon" href="logo-180.png">
 <link rel="icon" href="logo-192.png">
+<link rel="preload" as="image" href="logo-intro.webp">
 <link rel="manifest" href="manifest.webmanifest">
 <title>Planning</title>
 <style>
@@ -156,10 +157,14 @@ label.ck input:checked::after{content:"";display:block;width:7px;height:13px;mar
 .zin{animation:zin .34s cubic-bezier(.2,.8,.2,1)}.zout{animation:zout .34s cubic-bezier(.2,.8,.2,1)}
 @keyframes zin{from{transform:scale(.3);opacity:0}}
 @keyframes zout{from{transform:scale(2.6);opacity:0}}
+#intro{position:fixed;inset:0;z-index:50;background:#000;touch-action:none;transition:opacity .38s ease-out}
+#intro canvas{width:100%;height:100%;display:block;transition:transform .38s ease-out}
+#intro.out{opacity:0}#intro.out canvas{transform:scale(1.07)}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
+<div id="intro" aria-hidden="true"><canvas></canvas></div>
 <div id="app">
  <header>
   <div id="left"><button id="title"></button>
@@ -721,7 +726,80 @@ $('#off').onsubmit=async e=>{
 $('#now').onclick=async()=>{$('#now').disabled=true;ghStore({dirty:true});await sync();$('#now').disabled=false};
 $('#stop').onclick=()=>{if(confirm('Désactiver la sauvegarde sur ce téléphone ? Tes activités restent ici et dans ton dépôt.')){localStorage.removeItem(GH);status()}};
 addEventListener('online',sync);document.addEventListener('visibilitychange',sync);
-syncActs();render();status();sync();
+// Animation d'ouverture : les pièces du logo s'attirent comme des aimants et claquent en soulevant de la poussière
+function intro(){
+ const box=$('#intro'),cv=box.firstElementChild,g=cv.getContext('2d'),img=new Image();
+ let done=false;const end=()=>{if(done)return;done=true;box.classList.add('out');setTimeout(()=>box.remove(),420)};
+ box.onpointerdown=end;img.onerror=end;const late=setTimeout(end,1500);
+ // nom, contour (image de 1222 de large), départ, rotation, instant du choc, force
+ const P=[[[[110,795],[285,795],[285,985],[110,985]],-0.75,0.8,-3,1.33,1.5],[[[272,1000],[380,950],[462,1032],[410,1148],[285,1118]],-0.5,0.95,-3,1.4,1.5],[[[505,1075],[712,1075],[712,1287],[505,1287]],0,1.1,3,1.47,2.5],[[[746,1036],[828,950],[930,1000],[922,1118],[795,1148]],0.5,0.95,3,1.4,1.5],[[[920,795],[1100,795],[1100,985],[920,985]],0.75,0.8,3,1.33,1.5],[[[604,8],[632,18],[632,880],[622,940],[622,1050],[640,1070],[580,1070],[604,1045],[604,955],[612,900],[611,30]],0,-1.45,0,1.25,8],[[[0,370],[150,370],[210,510],[243,590],[236,672],[140,650],[0,640]],-1.05,0.3,-2.6,1.07,3],[[[120,330],[322,215],[283,305],[300,330],[292,380],[270,385],[283,425],[236,515],[243,590],[205,510],[150,400],[120,372]],-1.0,-0.6,-1.2,0.94,2],[[[968,245],[1222,420],[1222,500],[1040,500],[985,430],[974,350]],1.0,-0.6,1.4,0.98,2],[[[612,105],[705,105],[705,225],[765,325],[840,345],[870,430],[840,505],[778,530],[710,505],[685,430],[612,430]],0.55,-1.15,1.4,0.85,2.5],[[[612,425],[480,425],[395,470],[378,560],[352,620],[362,690],[465,745],[470,860],[530,975],[612,975]],-0.75,1.05,-0.8,0.66,3],[[[612,425],[690,428],[712,505],[780,528],[858,500],[866,590],[885,690],[912,720],[870,890],[640,1070],[612,975]],0.75,1.05,0.8,0.74,3],[[[0,0],[612,0],[612,1090],[0,1090]],-0.85,-0.12,-0.3,0.46,5,[[610,10],[530,70],[430,130],[320,220],[285,300],[240,520],[240,720],[290,790],[380,910],[600,1060],[612,700],[612,350]]],[[[600,0],[1222,0],[1222,1090],[600,1090]],0.85,-0.12,0.3,0.46,6,[[620,20],[740,45],[860,110],[970,260],[990,560],[900,700],[910,740],[860,880],[640,1055],[616,700],[616,350]]]];
+ img.onload=()=>{
+  clearTimeout(late);if(done)return;
+  const dpr=Math.min(devicePixelRatio||1,2.5),W=innerWidth,H=innerHeight,S=Math.min(W*.8,H*.46),k=S/1222,h=S*img.height/img.width;
+  cv.width=W*dpr;cv.height=H*dpr;const ox=(W-S)/2,oy=H*.48-h/2;
+  if(matchMedia('(prefers-reduced-motion:reduce)').matches){g.scale(dpr,dpr);g.drawImage(img,ox,oy,S,h);return setTimeout(end,600)}
+  const sheet=(w,h)=>{const c=document.createElement('canvas');c.width=Math.max(1,Math.ceil(w));c.height=Math.max(1,Math.ceil(h));return c};
+  const work=sheet(S*dpr,h*dpr),wg=work.getContext('2d'),q=k*dpr;wg.drawImage(img,0,0,work.width,work.height);
+  const parts=P.map(([pts,dx,dy,rot,at,pow,rim])=>{
+   const xs=pts.map(p=>p[0]*q),ys=pts.map(p=>p[1]*q),x=Math.max(0,Math.floor(Math.min(...xs))),y=Math.max(0,Math.floor(Math.min(...ys)));
+   const w=Math.min(work.width,Math.max(...xs))-x,hh=Math.min(work.height,Math.max(...ys))-y,c=sheet(w,hh),z=c.getContext('2d');
+   const path=new Path2D();pts.forEach((p,i)=>path[i?'lineTo':'moveTo'](p[0]*q,p[1]*q));path.closePath();
+   z.translate(-x,-y);z.save();z.clip(path);z.drawImage(work,0,0);z.restore();
+   wg.globalCompositeOperation='destination-out';wg.fill(path);wg.globalCompositeOperation='source-over';
+   return{c,cx:(x+w/2)/dpr,cy:(y+hh/2)/dpr,w:c.width/dpr,h:c.height/dpr,dx:dx*S,dy:dy*S,rot,at,pow,pts:(rim||pts).map(p=>[p[0]*k,p[1]*k]),hit:false};
+  });
+  // Poussière : trois nuages irréguliers, dessinés une seule fois
+  const rnd=(a,b)=>a+Math.random()*(b-a),puffs=[0,1,2].map(()=>{
+   const c=sheet(128,128),z=c.getContext('2d');
+   for(let i=0;i<26;i++){const a=rnd(0,6.28),d=rnd(0,34),r=rnd(9,27),x=64+Math.cos(a)*d,y=64+Math.sin(a)*d,f=z.createRadialGradient(x,y,0,x,y,r);
+    f.addColorStop(0,`rgba(${i%3?'176,186,196':'120,130,142'},.2)`);f.addColorStop(1,'rgba(150,160,170,0)');z.fillStyle=f;z.fillRect(0,0,128,128)}
+   return c});
+  const dust=[],R=Math.hypot(W,H)*.55,mx=S/2,my=h*.42;
+  const filings=Array.from({length:90},()=>({a:rnd(0,6.28),r:rnd(.45,1)*R,t:rnd(-.15,.75),d:rnd(.35,.6),s:rnd(.5,1.3),v:rnd(-.7,.7)}));
+  const kick={x:0,y:0,t:9};
+  function impact(p){
+   const n=p.pow,l=Math.hypot(p.dx,p.dy),ux=p.dx/l,uy=p.dy/l;kick.x=-ux*n;kick.y=-uy*n;kick.t=0;
+   const spot=()=>{const i=Math.random()*p.pts.length|0,a=p.pts[i],b=p.pts[(i+1)%p.pts.length],u=Math.random();return[a[0]+(b[0]-a[0])*u,a[1]+(b[1]-a[1])*u]};
+   for(let i=0;i<5+n*4;i++){const[x,y]=spot(),a=Math.atan2(y-my,x-mx)+rnd(-.6,.6),v=rnd(30,120)*(.6+n*.16);
+    dust.push({k:0,x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v-12,r:rnd(7,16)*(1+n*.07),g:rnd(34,80),l:0,m:rnd(.45,1),o:rnd(.35,.8),i:Math.random()*3|0,a:rnd(0,6),w:rnd(-1,1)})}
+   for(let i=0;i<8+n*9;i++){const[x,y]=spot(),a=Math.atan2(y-my,x-mx)+rnd(-.9,.9),v=rnd(80,420)*(.6+n*.12);
+    dust.push({k:1,x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v-40,r:rnd(.5,1.5),l:0,m:rnd(.2,.6),o:rnd(.5,1)})}
+  }
+  // Attraction : lente au départ, fulgurante juste avant le contact
+  const pull=u=>u<=0?1:u>=1?0:Math.pow(1-u*u*u,.72);
+  const draw=(p,d,al)=>{g.globalAlpha=al;g.save();g.translate(p.cx+p.dx*d,p.cy+p.dy*d);g.rotate(p.rot*d);g.drawImage(p.c,-p.w/2,-p.h/2,p.w,p.h);g.restore()};
+  const FLY=.5,HOLD=1.95;let t=0,last=0;
+  function frame(now){
+   if(done&&!box.isConnected)return;
+   const dt=last?Math.min(.034,(now-last)/1000):.016;last=now;t+=dt;kick.t+=dt;
+   g.setTransform(dpr,0,0,dpr,0,0);g.globalAlpha=1;g.clearRect(0,0,W,H);
+   for(const p of parts)if(!p.hit&&t>=p.at){p.hit=true;impact(p)}
+   const e=Math.exp(-kick.t*13)*Math.cos(kick.t*75);g.translate(ox+kick.x*e,oy+kick.y*e);
+   // limaille attirée vers le centre
+   g.lineCap='round';g.strokeStyle='#aeb9c4';
+   for(const f of filings){const u=(t-f.t)/f.d;if(u<=0||u>=1)continue;const at=v=>{const r=f.r*pull(v),a=f.a+f.v*r/R;return[mx+Math.cos(a)*r,my+Math.sin(a)*r]};
+    const a=at(u),b=at(Math.max(0,u-.05));g.globalAlpha=Math.min(1,u*4)*.55*Math.min(1,(1-u)*6);g.lineWidth=f.s;g.beginPath();g.moveTo(a[0],a[1]);g.lineTo(b[0],b[1]);g.stroke()}
+   const cloud=front=>{for(const d of dust){if(d.k!==0||(d.i===0)!==front)continue;const u=d.l/d.m,r=d.r+d.g*Math.sqrt(u);
+     g.globalAlpha=d.o*(1-u)*(1-u)*(front?.55:1);g.save();g.translate(d.x,d.y);g.rotate(d.a+d.w*u);g.drawImage(puffs[d.i],-r,-r,2*r,2*r);g.restore()}};
+   for(const d of dust){d.l+=dt;const f=Math.exp(-dt*(d.k?3.2:4.2));d.vx*=f;d.vy=d.vy*f+(d.k?260*dt:0);d.x+=d.vx*dt;d.y+=d.vy*dt}
+   for(let i=dust.length;i--;)if(dust[i].l>=dust[i].m)dust.splice(i,1);
+   cloud(false);
+   if(t>=1.61){g.globalAlpha=1;g.drawImage(img,0,0,S,h)}
+   else for(let i=parts.length;i--;){const p=parts[i],u=1-(p.at-t)/FLY;if(u<=0)continue;
+     if(u<1){if(u>.45)for(let j=10;j;j--)draw(p,pull(u-j*.009),.012*(12-j)*Math.min(1,(u-.45)*4));draw(p,pull(u),Math.min(1,u*3))}
+     else draw(p,0,1)}
+   // éclat bref au contact
+   g.globalCompositeOperation='lighter';for(const p of parts){const a=t-p.at;if(a>=0&&a<.13)draw(p,0,.65*(1-a/.13))}g.globalCompositeOperation='source-over';
+   cloud(true);g.fillStyle='#e6ebf0';
+   for(const d of dust)if(d.k){g.globalAlpha=d.o*(1-d.l/d.m);g.beginPath();g.arc(d.x,d.y,d.r,0,6.3);g.fill()}
+   if(t>HOLD)end();
+   requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);setTimeout(end,3000);
+ };
+ img.src='logo-intro.webp';
+}
+syncActs();render();status();sync();intro();
 if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script>
 </body>
