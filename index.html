@@ -9,8 +9,8 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#0a1d2e">
 <meta name="description" content="Un calendrier simple, à remplir en couleurs.">
-<link rel="apple-touch-icon" href="icon-180.png">
-<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="logo-180.png">
+<link rel="icon" href="logo-192.png">
 <link rel="manifest" href="manifest.webmanifest">
 <title>Planning</title>
 <style>
@@ -32,7 +32,7 @@ header{display:flex;align-items:center;justify-content:space-between;padding:0 4
 #title b{font-size:min(38px,9.4vw);font-weight:300;letter-spacing:-.03em;line-height:1.08}
 #title span{font-size:16px;line-height:1.1;color:var(--soft)}
 .nav{display:flex;flex:none}
-.nav button{width:42px;height:48px;display:grid;place-items:center}
+.nav button{width:40px;height:48px;display:grid;place-items:center}
 .nav svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
 #plus{width:38px;margin-left:4px;justify-items:end}#plus svg{width:36px;height:36px;padding:6px;border-radius:50%;background:var(--ink);color:#0f2a3f;stroke-width:2}
 #pc{display:grid;grid-template-columns:repeat(5,1fr);gap:7px;margin:18px 0 16px}
@@ -41,6 +41,15 @@ header{display:flex;align-items:center;justify-content:space-between;padding:0 4
 .half{display:grid;grid-template-columns:1fr 1fr;gap:10px}.half label{min-width:0}
 input[type=date],input[type=time]{-webkit-appearance:none;appearance:none;min-width:0;line-height:48px}input::-webkit-date-and-time-value{text-align:left;line-height:48px}
 #pi{min-height:23px;margin:0 0 14px}
+#left{position:relative}
+#cloud{position:absolute;left:36px;bottom:-9px;width:40px;height:36px;display:grid;place-items:center}
+#cloud svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round}
+#left.y{padding-right:48px}#left.y #cloud{left:auto;right:0;bottom:10px}
+#cake svg{width:21px;height:21px;fill:currentColor;stroke:none}
+#al{margin-top:14px}#al h3{font-size:14px;font-weight:400;color:var(--soft);margin:14px 0 2px}
+#al div{display:flex;align-items:center;gap:12px;min-height:44px;font-size:17px}#al b{flex:none;width:28px;font-weight:400;font-variant-numeric:tabular-nums;color:var(--soft)}
+#al span{flex:1;min-width:0;overflow-wrap:anywhere}#al small{font-size:15px;color:var(--soft)}#al button{height:44px;padding:0 4px;font-size:15px;color:var(--soft)}
+#al .past{opacity:.5}#ann .big{margin-top:16px}#ann[open]{display:flex;flex-direction:column}#al{overflow-y:auto;overscroll-behavior:contain}#ann .big,#ann .plain{flex:none}
 #cloud{color:var(--soft)}#cloud svg{stroke-width:1.4}
 #cloud.ok svg{fill:#4cc09c;stroke:#4cc09c}#cloud.err svg{fill:#f2874b;stroke:#f2874b}
 main{flex:1;min-height:0;position:relative}
@@ -95,8 +104,9 @@ dialog::backdrop{background:#04111cb3}
 dialog h2{font-size:28px;font-weight:300;letter-spacing:-.02em}
 dialog p{margin:8px 0 18px;color:var(--soft);font-size:16px;line-height:1.45}
 dialog label{display:block;font-size:14px;color:var(--soft);margin-bottom:14px}
-dialog input{display:block;width:100%;height:48px;margin-top:7px;padding:0 14px;font:inherit;font-size:17px;color:var(--ink);background:var(--cell);border:0;border-radius:12px}
-dialog input:focus{outline:1.5px solid var(--ink)}dialog input::placeholder{color:#8ea6b5}
+dialog input,dialog select{display:block;width:100%;height:48px;margin-top:7px;padding:0 14px;font:inherit;font-size:17px;color:var(--ink);background:var(--cell);border:0;border-radius:12px}
+dialog select{-webkit-appearance:none;appearance:none}dialog select option{color:#0f2a3f}
+dialog input:focus,dialog select:focus{outline:1.5px solid var(--ink)}dialog input::placeholder{color:#8ea6b5}
 label.ck{display:flex;align-items:center;gap:12px;min-height:46px;font-size:17px;color:var(--ink);margin:0 0 8px}
 label.ck input{-webkit-appearance:none;appearance:none;flex:none;width:26px;height:26px;margin:0;padding:0;border:1.5px solid var(--soft);border-radius:8px;background:none}
 label.ck input:checked{background:var(--ink);border-color:var(--ink)}
@@ -141,11 +151,13 @@ label.ck input:checked::after{content:"";display:block;width:7px;height:13px;mar
 <body>
 <div id="app">
  <header>
-  <button id="title"></button>
-  <div class="nav">
+  <div id="left"><button id="title"></button>
    <button id="cloud" aria-label="Sauvegarde"><svg viewBox="0 0 24 24"><path d="M7 18.5a4.3 4.3 0 0 1-.6-8.5 5.8 5.8 0 0 1 11.2 1.1A3.8 3.8 0 0 1 17.4 18.5z"/></svg></button>
+  </div>
+  <div class="nav">
    <button id="p" aria-label="Précédent"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
    <button id="n" aria-label="Suivant"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
+   <button id="cake" aria-label="Anniversaires"></button>
    <button id="plus" aria-label="Ajouter une période"><svg viewBox="0 0 24 24"><path d="M12 5.500v13M5.500 12h13"/></svg></button>
   </div>
  </header>
@@ -177,6 +189,18 @@ label.ck input:checked::after{content:"";display:block;width:7px;height:13px;mar
   <button class="big">Ajouter l’anniversaire</button>
  </form>
  <button class="plain" id="jc">Fermer</button>
+</dialog>
+<dialog id="ann" aria-labelledby="at">
+ <h2 id="at"></h2>
+ <div id="al"></div>
+ <form id="af" hidden>
+  <div class="two"><label>Prénom<input id="an" maxlength="30" autocomplete="off" required></label>
+  <label>Né(e) en<input id="ay" inputmode="numeric" maxlength="4" pattern="(19|20)[0-9]{2}" placeholder="1999" autocomplete="off"></label></div>
+  <div class="half"><label>Jour<select id="ad"></select></label><label>Mois<select id="am"></select></label></div>
+  <button class="big">Enregistrer</button>
+ </form>
+ <button class="big" id="aa">Ajouter un anniversaire</button>
+ <button class="plain" id="ac">Fermer</button>
 </dialog>
 <dialog id="per" aria-labelledby="pt">
  <h2 id="pt">Nouvelle période</h2>
@@ -322,6 +346,7 @@ function ribbons(){
 function render(anim=''){
  const month=mode==='month';
  $('#title').innerHTML=month?`<b>${MONTHS[M]}</b><span>${Y}</span>`:`<b>${Y}</b>`;
+ $('#left').className=month?'':'y';
  $('#title').setAttribute('aria-label',month?`${MONTHS[M]} ${Y}, voir l'année`:`${Y}, revenir au mois`);
  if(month){
   let h=`<div class="view ${anim}"><div class="week">${[...'LMMJVSD'].map(x=>`<span>${x}</span>`).join('')}</div><div class="grid">`;
@@ -471,6 +496,25 @@ $('#wr').onsubmit=e=>{
 $('#ba').onclick=()=>{$('#add').reset();view('add');$('#bn').focus()};
 $('#add').onsubmit=e=>{e.preventDefault();const n=$('#bn').value.trim(),y=+$('#by').value||0,d=pad(M+1)+'-'+pad(cur);if(!n)return;
  data.anniv=data.anniv.filter(b=>!(b.d===d&&b.n===n));data.anniv.push({d,n,...(y?{y}:{})});save();paint();openDay(cur)};
+// Tous les anniversaires de l'année affichée
+$('#cake').innerHTML=CAKE;
+$('#am').innerHTML=MONTHS.map((m,i)=>`<option value="${i}">${m}</option>`).join('');
+function dayOptions(){const n=len(2028,+$('#am').value),v=Math.min(n,+$('#ad').value||now.getDate());$('#ad').innerHTML=Array.from({length:n},(_,i)=>`<option>${i+1}</option>`).join('');$('#ad').value=v}
+function yearly(){
+ $('#at').textContent='Anniversaires '+Y;$('#af').hidden=true;$('#al').hidden=$('#aa').hidden=false;$('#ac').textContent='Fermer';
+ const l=data.anniv.map((b,i)=>({...b,i})).filter(b=>!b.y||b.y<=Y).sort((a,b)=>a.d<b.d?-1:a.d>b.d?1:a.n.localeCompare(b.n)),t=key(now.getFullYear(),now.getMonth(),now.getDate());
+ let h='',m='';for(const b of l){const k=b.d.slice(0,2);if(k!==m){m=k;h+=`<h3>${MONTHS[k-1]}</h3>`}
+  h+=`<div${Y+'-'+b.d<t?' class="past"':''}><b>${+b.d.slice(3)}</b><span>${esc(b.n)}${b.y?` <small>${age(b,Y)}</small>`:''}</span><button data-i="${b.i}">Retirer</button></div>`}
+ $('#al').innerHTML=h||'<p>Aucun anniversaire pour le moment.</p>';
+ $('#al').querySelectorAll('button').forEach(x=>x.onclick=()=>{data.anniv.splice(+x.dataset.i,1);save();render();yearly()});
+}
+$('#cake').onclick=()=>{yearly();$('#ann').showModal();document.activeElement.blur()};
+$('#aa').onclick=()=>{$('#af').reset();$('#am').value=mode==='month'?M:now.getMonth();dayOptions();$('#al').hidden=$('#aa').hidden=true;$('#af').hidden=false;$('#ac').textContent='Retour';$('#an').focus()};
+$('#am').onchange=dayOptions;
+$('#af').onsubmit=e=>{e.preventDefault();const n=$('#an').value.trim(),y=+$('#ay').value||0,d=pad(+$('#am').value+1)+'-'+pad(+$('#ad').value);if(!n)return;
+ data.anniv=data.anniv.filter(b=>!(b.d===d&&b.n===n));data.anniv.push({d,n,...(y?{y}:{})});save();render();yearly()};
+$('#ac').onclick=()=>$('#af').hidden?$('#ann').close():yearly();
+$('#ann').onclick=e=>{if(e.target===$('#ann'))$('#ann').close()};
 let tint='c1';
 const days=(a,b)=>{const o=[];for(let k=a;k<=b&&o.length<800;k=shift(k,1))o.push(k);return o};
 function periodInfo(){
