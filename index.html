@@ -58,7 +58,7 @@ main{flex:1;min-height:0;position:relative}
 .no{overflow:hidden;overflow-wrap:anywhere;hyphens:auto;display:-webkit-box;-webkit-box-orient:vertical}
 .ro{display:block;overflow:hidden;white-space:nowrap}.ro b{font-weight:500}
 .rn{position:absolute;left:0;z-index:2;padding:0 4px;pointer-events:none;line-height:20px}
-.rn b{display:block;width:fit-content;max-width:100%;padding:0 9px;border-radius:10px;background:#0a1d2e;color:var(--ink);font-size:13px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rn b{display:block;width:fit-content;margin:0 auto;max-width:100%;padding:0 9px;border-radius:10px;background:#0a1d2e;color:var(--ink);font-size:13px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .rn.dim{opacity:.6}
 .tight .dn:not(:empty)+.nm{font-size:0}.tight .dn:not(:empty)+.nm b{font-size:12px}
 .nm{position:absolute;left:5px;right:2px;bottom:6px;font-size:12px;line-height:1.25;pointer-events:none}
@@ -102,6 +102,7 @@ label.ck input{-webkit-appearance:none;appearance:none;flex:none;width:26px;heig
 label.ck input:checked{background:var(--ink);border-color:var(--ink)}
 label.ck input:checked::after{content:"";display:block;width:7px;height:13px;margin:2px auto;border:solid #10304a;border-width:0 2px 2px 0;transform:rotate(45deg)}
 #wr,#rd{margin-top:18px}
+#dels{display:grid;gap:9px;margin-bottom:8px}.opt{height:50px;border-radius:25px;background:var(--cell);font-size:17px}.opt:first-child{background:var(--c5);color:#fff;font-weight:500}
 #jour.full[open]{display:flex;flex-direction:column;height:92dvh;padding-bottom:calc(env(safe-area-inset-bottom) + 4px)}
 #agenda{flex:1;min-height:0;display:flex;flex-direction:column}#agenda[hidden]{display:none}
 #list{margin-top:8px}#list i{flex:none;width:15px;height:15px;margin:0 2px;border-radius:50%}
@@ -164,6 +165,7 @@ label.ck input:checked::after{content:"";display:block;width:7px;height:13px;mar
   <button class="big">Enregistrer</button>
   <button class="plain" type="button" id="rx">Supprimer ce rendez-vous</button>
  </form>
+ <div id="del" hidden><p id="dt2"></p><div id="dels"></div></div>
  <form id="wr" hidden>
   <div id="scope" role="radiogroup" aria-label="Où écrire"></div>
   <label>Texte<input id="tx" maxlength="80" autocomplete="off"></label>
@@ -381,7 +383,7 @@ function bindGrid(){
 const H=52,mins=t=>+t.slice(0,2)*60+ +t.slice(3),hhmm=m=>pad(m/60|0)+':'+pad(m%60),hm=t=>+t.slice(0,2)+'h'+(t.slice(3)==='00'?'':t.slice(3));
 const rdvs=k=>data.rdv.filter(v=>v.d===k).sort((a,b)=>a.s<b.s?-1:a.s>b.s?1:a.e<b.e?1:-1);
 let cur=1,editing=null;
-function view(id){for(const v of['agenda','rd','wr','add'])$('#'+v).hidden=v!==id;$('#jour').classList.toggle('full',id==='agenda');$('#jc').textContent=id==='agenda'?'Fermer':'Retour'}
+function view(id){for(const v of['agenda','rd','wr','add','del'])$('#'+v).hidden=v!==id;$('#jour').classList.toggle('full',id==='agenda');$('#jc').textContent=id==='agenda'?'Fermer':'Retour'}
 function hours(){
  const k=key(Y,M,cur),l=rdvs(k);let h='';
  for(let i=0;i<=24;i++)h+=`<div class="hr" style="top:${i*H}px"><span>${i===24?'':i+'h'}</span></div>`;
@@ -423,11 +425,29 @@ function openDay(d,at){
  const f=holidays(Y)[pad(M+1)+'-'+pad(d)];
  const k=key(Y,M,d),line=(i,t,x='')=>`<div>${i}<span>${t}</span>${x}</div>`,dn=noteAt(k,'');
  $('#list').innerHTML=(f?line(STAR,f):'')+births(Y,M,d).map(b=>line(CAKE,esc(b.n)+(b.y?', '+age(b,Y):''),`<button data-i="${data.anniv.indexOf(b)}">Retirer</button>`)).join('')+
-  get(k).map(c=>{const n=noteAt(k,c);return line(`<i style="background:var(--${c})"></i>`,esc(label(c))+(n?` <small>${esc(n.t)}</small>`:''))}).join('')+(dn?line('<i style="box-shadow:inset 0 0 0 1.5px var(--soft)"></i>',esc(dn.t)):'');
- $('#list').querySelectorAll('button').forEach(b=>b.onclick=()=>{data.anniv.splice(+b.dataset.i,1);save();paint();openDay(cur)});
+  get(k).map(c=>{const n=noteAt(k,c);return line(`<i style="background:var(--${c})"></i>`,esc(label(c))+(n?` <small>${esc(n.t)}</small>`:''),`<button data-c="${c}">Supprimer</button>`)}).join('')+(dn?line('<i style="box-shadow:inset 0 0 0 1.5px var(--soft)"></i>',esc(dn.t),'<button data-c="">Supprimer</button>'):'');
+ $('#list').querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>remove(b.dataset.c));
+ $('#list').querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>{data.anniv.splice(+b.dataset.i,1);save();paint();openDay(cur)});
  view('agenda');hours();
  if(!$('#jour').open){$('#jour').showModal();document.activeElement.blur()}
  const l=rdvs(k);$('#tl').scrollTop=Math.max(0,((at??(l.length?mins(l[0].s):480))-40)*H/60);
+}
+// Supprimer un texte, une période entière, son titre seul ou un seul jour
+function remove(c){
+ const k=key(Y,M,cur),done=()=>{save();render();openDay(cur)};
+ if(!c){data.notes=data.notes.filter(n=>n!==noteAt(k,''));return done()}
+ const[a,b]=run(k,c),n=noteAt(k,c),one=()=>{
+  // Au milieu d'une période : le titre reste de chaque côté
+  if(n&&n.a<k&&k<n.b){data.notes.push({...n,a:shift(k,1)});n.b=shift(k,-1)}
+  set(k,c,false);follow(c,k,false);done();
+ };
+ if(a===b)return one();
+ const o={day:'numeric',month:'long'};
+ $('#dt2').textContent=`Que veux-tu supprimer ? ${label(c)}${n?` : ${n.t}`:''}, du ${fmt(a,o)} au ${fmt(b,o)}`;
+ const opts=[['Toute la période',()=>{data.notes=data.notes.filter(x=>x!==n);days(a,b).forEach(d=>set(d,c,false));done()}],['Ce jour seulement',one]];
+ if(n)opts.push(['Le titre seulement',()=>{data.notes=data.notes.filter(x=>x!==n);done()}]);
+ $('#dels').innerHTML=opts.map(([t])=>`<button class="opt">${t}</button>`).join('');
+ $('#dels').querySelectorAll('button').forEach((x,i)=>x.onclick=opts[i][1]);view('del');
 }
 let spot='';
 const fmt=(k,o)=>new Date(+k.slice(0,4),+k.slice(5,7)-1,+k.slice(8)).toLocaleDateString('fr-FR',o);
