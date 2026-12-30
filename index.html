@@ -265,7 +265,7 @@ const MONTHS=['Janvier','Février','Mars','Avril','Mai','Juin','Juillet','Août'
 const KEY='planning-v1';
 let data={days:{},anniv:[],names:{},quota:{},notes:[],rdv:[],acts:[]};
 const label=a=>data.names[a]||ACTS.find(x=>x[0]===a)[1];
-try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.days)data={days:s.days,anniv:Array.isArray(s.anniv)?s.anniv:[],names:s.names||{},quota:s.quota||{},notes:Array.isArray(s.notes)?s.notes:[],rdv:Array.isArray(s.rdv)?s.rdv:[],acts:Array.isArray(s.acts)?s.acts:[]}}catch(e){}
+try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.days)data={days:s.days,anniv:Array.isArray(s.anniv)?s.anniv:[],names:s.names||{},quota:s.quota&&s.quota.c5?{c5:s.quota.c5}:{},notes:Array.isArray(s.notes)?s.notes:[],rdv:Array.isArray(s.rdv)?s.rdv:[],acts:Array.isArray(s.acts)?s.acts:[]}}catch(e){}
 const persist=()=>{try{localStorage.setItem(KEY,JSON.stringify(data))}catch(e){}};
 const save=()=>{tidy();persist();ghStore({dirty:true});ghSoon()};
 function tidy(){const u=new Set(Object.values(data.days).flat()),n=data.acts.length;data.acts=data.acts.filter(a=>u.has(a.id));if(data.acts.length!==n)syncActs()}
@@ -411,7 +411,11 @@ function render(anim=''){
  }
  renderActs();
 }
-const left=a=>{const b=balance(a,Y);return b?`<small>reste</small>${num(b.left)}`:''};
+// Compteur : seulement sur le rouge. Avant l'année de départ, on montre déjà le solde de celle-ci
+const left=a=>{
+ const q=a==='c5'&&data.quota.c5;if(!q)return'';
+ const y=Math.max(Y,q.from);return`<small>${Y<q.from?q.from:'reste'}</small>${num(balance(a,y).left)}`;
+};
 function renderActs(){
  $('#acts').innerHTML=BASE.map(([a])=>`<div class="act${brush===a?' sel':''}"><button class="sw" data-a="${a}" aria-pressed="${brush===a}" aria-label="${esc(label(a))}" style="background:var(--${a})${LIGHT.includes(a)?';color:#fff':''}">${left(a)}</button><button class="lb" data-n="${a}" aria-label="Changer le nom : ${esc(label(a))}">${data.names[a]?esc(data.names[a]):'Nommer'}</button></div>`).join('');
  document.querySelectorAll('.lb').forEach(b=>b.onclick=()=>openName(b.dataset.n));
@@ -590,9 +594,9 @@ function hues(){
  $('#hues').querySelector('input').onchange=e=>{hue=e.target.value.toLowerCase();hues()};
 }
 function openName(a){naming=a;$('#nt').textContent=BASE.find(x=>x[0]===a)[1];$('#ni').value=data.names[a]||'';
- // Un seul compteur : l'option n'apparaît que sur l'activité qui l'utilise
- $('#ql').hidden=Object.keys(data.quota).some(q=>q!==a);
- const q=data.quota[a];$('#qo').checked=!!q;$('#qn').value=q?q.n:'';$('#qf').value=q?q.from:now.getFullYear()+(now.getMonth()===11?1:0);$('#qc').value=q?q.carry:0;
+ // Le compteur n'existe que sur le rouge
+ $('#ql').hidden=a!=='c5';
+ const q=a==='c5'?data.quota.c5:null;$('#qo').checked=!!q;$('#qn').value=q?q.n:'';$('#qf').value=q?q.from:now.getFullYear()+(now.getMonth()===11?1:0);$('#qc').value=q?q.carry:0;
  quotaForm();$('#nom').showModal();document.activeElement.blur()}
 function quotaForm(){
  const on=$('#qo').checked,n=+$('#qn').value||0,from=+$('#qf').value||0;$('#qb').hidden=!on;$('#qn').required=$('#qf').required=on;
@@ -605,7 +609,7 @@ function quotaForm(){
 }
 $('#nf').oninput=quotaForm;
 $('#nf').onsubmit=e=>{e.preventDefault();const v=$('#ni').value.trim();
- if(v)data.names[naming]=v;else delete data.names[naming];const q=quotaForm();if(q)data.quota[naming]=q;else delete data.quota[naming];save();$('#nom').close();render()};
+ if(v)data.names[naming]=v;else delete data.names[naming];if(naming==='c5'){const q=quotaForm();data.quota=q?{c5:q}:{}}save();$('#nom').close();render()};
 // Créer : une activité ponctuelle, posée directement sur ses dates
 $('#na').onclick=()=>{
  const t=key(now.getFullYear(),now.getMonth(),now.getDate());
@@ -659,7 +663,7 @@ function clean(d){
  const ids=[...BASE.map(a=>a[0]),...o.acts.map(a=>a.id)],D=/^\d{4}-\d\d-\d\d$/,T=/^([01]\d|2[0-3]):[0-5]\d$/;
  for(const v of Array.isArray(d.rdv)?d.rdv:[])if(v&&D.test(v.d)&&T.test(v.s)&&T.test(v.e)&&v.s<v.e&&typeof v.t==='string'&&v.t)o.rdv.push({d:v.d,s:v.s,e:v.e,t:v.t.slice(0,80)});
  for(const n of Array.isArray(d.notes)?d.notes:[])if(n&&D.test(n.a)&&D.test(n.b)&&n.a<=n.b&&typeof n.t==='string'&&n.t&&(!n.c||ids.includes(n.c)))o.notes.push({a:n.a,b:n.b,c:n.c||'',t:n.t.slice(0,80)});
- for(const a of ids){const q=d.quota&&d.quota[a];if(q&&[q.n,q.from,q.carry].every(Number.isFinite))o.quota[a]={n:q.n,from:q.from,carry:q.carry}}
+ for(const a of ['c5']){const q=d.quota&&d.quota[a];if(q&&[q.n,q.from,q.carry].every(Number.isFinite))o.quota[a]={n:q.n,from:q.from,carry:q.carry}}
  for(const a of ids)if(d.names&&typeof d.names[a]==='string'&&d.names[a])o.names[a]=d.names[a].slice(0,20);
  for(const k in d.days)if(/^\d{4}-\d\d-\d\d$/.test(k)&&Array.isArray(d.days[k])){const l=ids.filter(a=>d.days[k].includes(a));if(l.length)o.days[k]=l}
  for(const b of d.anniv)if(b&&/^\d\d-\d\d$/.test(b.d)&&typeof b.n==='string')o.anniv.push({d:b.d,n:b.n.slice(0,30),...(+b.y?{y:+b.y}:{})});
