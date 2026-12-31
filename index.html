@@ -233,6 +233,7 @@ label.ck input:checked::after{content:"";display:block;width:7px;height:13px;mar
  <form id="wr" hidden>
   <div id="scope" role="radiogroup" aria-label="Où écrire"></div>
   <label>Texte<input id="tx" maxlength="80" autocomplete="off"></label>
+  <label class="ck" id="fl"><input type="checkbox" id="fc">Jour offert, non décompté</label>
   <button class="big">Enregistrer</button>
  </form>
  <form id="add" hidden>
@@ -308,9 +309,9 @@ let ACTS=BASE,LIGHT=['c1','c5'];
 const MONTHS=['Janvier','Février','Mars','Avril','Mai','Juin','Juillet','Août','Septembre','Octobre','Novembre','Décembre'];
 // Les données restent sur l'appareil. Seul envoi possible : le dépôt privé que la personne connecte elle-même.
 const KEY='planning-v1';
-let data={days:{},anniv:[],names:{},quota:{},notes:[],rdv:[],acts:[],log:[],kinds:null};
+let data={days:{},anniv:[],names:{},quota:{},notes:[],rdv:[],acts:[],log:[],kinds:null,free:[]};
 const label=a=>data.names[a]||ACTS.find(x=>x[0]===a)[1];
-try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.days)data={days:s.days,anniv:Array.isArray(s.anniv)?s.anniv:[],names:s.names||{},quota:s.quota&&s.quota.c5?{c5:s.quota.c5}:{},notes:Array.isArray(s.notes)?s.notes:[],rdv:Array.isArray(s.rdv)?s.rdv:[],acts:Array.isArray(s.acts)?s.acts:[],log:Array.isArray(s.log)?s.log:[],kinds:s.kinds||null}}catch(e){}
+try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&s.days)data={days:s.days,anniv:Array.isArray(s.anniv)?s.anniv:[],names:s.names||{},quota:s.quota&&s.quota.c5?{c5:s.quota.c5}:{},notes:Array.isArray(s.notes)?s.notes:[],rdv:Array.isArray(s.rdv)?s.rdv:[],acts:Array.isArray(s.acts)?s.acts:[],log:Array.isArray(s.log)?s.log:[],kinds:s.kinds||null,free:Array.isArray(s.free)?s.free:[]}}catch(e){}
 const persist=()=>{try{localStorage.setItem(KEY,JSON.stringify(data))}catch(e){}};
 const save=()=>{tidy();persist();ghStore({dirty:true});ghSoon()};
 function tidy(){const u=new Set(Object.values(data.days).flat()),n=data.acts.length;data.acts=data.acts.filter(a=>u.has(a.id));if(data.acts.length!==n)syncActs()}
@@ -353,7 +354,7 @@ function used(a,y){
  let n=0;const f=holidays(y);
  for(const k in data.days)if(+k.slice(0,4)===y&&data.days[k].includes(a)){
   const w=new Date(y,+k.slice(5,7)-1,+k.slice(8)).getDay();
-  if(w&&w<6&&!f[k.slice(5)])n++; // ni week-ends, ni jours fériés
+  if(w&&w<6&&!f[k.slice(5)]&&!data.free.includes(k))n++; // ni week-ends, ni jours fériés, ni jours offerts
  }
  return n;
 }
@@ -548,9 +549,9 @@ $('#bt').onclick=()=>{scopes();view('wr')};
 function openDay(d,at){
  cur=d;$('#jt').textContent=new Date(Y,M,d).toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long'}).replace(/^./,c=>c.toUpperCase());
  const f=holidays(Y)[pad(M+1)+'-'+pad(d)];
- const k=key(Y,M,d),line=(i,t,x='')=>`<div>${i}<span>${t}</span>${x}</div>`,dn=noteAt(k,'');
+ const k=key(Y,M,d),line=(i,t,x='')=>`<div>${i}<span>${t}</span>${x}</div>`,dn=noteAt(k,''),gift=data.quota.c5&&data.free.includes(k);
  $('#list').innerHTML=(f?line(STAR,f):'')+births(Y,M,d).map(b=>line(CAKE,esc(b.n)+(b.y?', '+age(b,Y):''),`<button data-i="${data.anniv.indexOf(b)}">Retirer</button>`)).join('')+
-  [...get(k),...softs(k)].map(c=>{const n=noteAt(k,c),z=isSoft(c)&&custom(c),[p,q]=z?run(k,c):[k,k],o={day:'numeric',month:'long'};return line(`<i style="background:var(--${c})"></i>`,esc(label(c))+(n&&n.t!==label(c)?` <small>${esc(n.t)}</small>`:'')+(z?`<small class="more">${p<q?`Du ${fmt(p,p.slice(0,7)===q.slice(0,7)?{day:'numeric'}:o)} au ${fmt(q,o)}`:''}${z.x?`<br>${esc(z.x)}`:''}</small>`:''),`<button data-c="${c}">Supprimer</button>`)}).join('')+(dn?line('<i style="box-shadow:inset 0 0 0 1.5px var(--soft)"></i>',esc(dn.t),'<button data-c="">Supprimer</button>'):'');
+  [...get(k),...softs(k)].map(c=>{const n=noteAt(k,c),z=isSoft(c)&&custom(c),[p,q]=z?run(k,c):[k,k],o={day:'numeric',month:'long'};return line(`<i style="background:var(--${c})"></i>`,esc(label(c))+(n&&n.t!==label(c)?` <small>${esc(n.t)}</small>`:'')+(z?`<small class="more">${p<q?`Du ${fmt(p,p.slice(0,7)===q.slice(0,7)?{day:'numeric'}:o)} au ${fmt(q,o)}`:''}${z.x?`<br>${esc(z.x)}`:''}</small>`:''),`<button data-c="${c}">Supprimer</button>`)}).join('')+(dn?line('<i style="box-shadow:inset 0 0 0 1.5px var(--soft)"></i>',esc(dn.t)+(gift?' <small>jour offert</small>':''),'<button data-c="">Supprimer</button>'):gift?line('<i style="box-shadow:inset 0 0 0 1.5px var(--soft)"></i>','Jour offert','<button data-c="">Supprimer</button>'):'');
  $('#list').querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>remove(b.dataset.c));
  $('#list').querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>{data.anniv.splice(+b.dataset.i,1);save();paint();openDay(cur)});
  card();view('agenda');hours();
@@ -560,7 +561,7 @@ function openDay(d,at){
 // Supprimer un texte, une période entière, son titre seul ou un seul jour
 function remove(c){
  const k=key(Y,M,cur),done=()=>{save();render();openDay(cur)};
- if(!c){data.notes=data.notes.filter(n=>n!==noteAt(k,''));return done()}
+ if(!c){const d=noteAt(k,'');data.notes=data.notes.filter(n=>n!==d);data.free=data.free.filter(x=>x!==k);return done()}
  const[a,b]=run(k,c),n=noteAt(k,c),one=()=>{
   // Au milieu d'une période : le titre reste de chaque côté
   if(n&&n.a<k&&k<n.b){data.notes.push({...n,a:shift(k,1)});n.b=shift(k,-1)}
@@ -618,13 +619,14 @@ function scopes(){
  pick(noteAt(k,'')||!o.length?'':o[0][0]);
 }
 function pick(c){
- spot=c;$('#tx').value=noteAt(key(Y,M,cur),c)?.t||'';
+ spot=c;$('#fl').hidden=!data.quota.c5||!!c;$('#fc').checked=data.free.includes(key(Y,M,cur));$('#tx').value=noteAt(key(Y,M,cur),c)?.t||'';
  $('#scope').querySelectorAll('button').forEach(b=>b.setAttribute('aria-checked',b.dataset.c===c));
 }
 $('#wr').onsubmit=e=>{
  e.preventDefault();const k=key(Y,M,cur),t=$('#tx').value.trim(),n=noteAt(k,spot);
  if(n){if(t)n.t=t;else data.notes=data.notes.filter(x=>x!==n)}
  else if(t){const[a,b]=spot?run(k,spot):[k,k];data.notes.push({a,b,c:spot,t})}
+ if(!spot&&data.quota.c5)data.free=data.free.filter(x=>x!==k).concat($('#fc').checked?[k]:[]);
  if(t&&custom(spot)){custom(spot).n=t.slice(0,20);syncActs()}
  save();paint();openDay(cur);
 };
@@ -655,7 +657,7 @@ const days=(a,b)=>{const o=[];for(let k=a;k<=b&&o.length<800;k=shift(k,1))o.push
 function periodInfo(){
  const a=$('#pa').value,b=$('#pb').value;if(!a||!b||a>b){$('#pi').textContent='';return}
  const l=days(a,b),q=data.quota[tint],n=l.length;
- const u=l.filter(k=>{const w=new Date(+k.slice(0,4),+k.slice(5,7)-1,+k.slice(8)).getDay();return w&&w<6&&!holidays(+k.slice(0,4))[k.slice(5)]}).length;
+ const u=l.filter(k=>{const w=new Date(+k.slice(0,4),+k.slice(5,7)-1,+k.slice(8)).getDay();return w&&w<6&&!holidays(+k.slice(0,4))[k.slice(5)]&&!data.free.includes(k)}).length;
  $('#pi').textContent=n>731?'Choisis une période de deux ans au maximum.':`${n} jour${n>1?'s':''}`+(q?`, dont ${u} décompté${u>1?'s':''}`:'');
 }
 function tints(){
@@ -707,7 +709,7 @@ function quotaForm(){
  if(!on||!n||from<2000||from>2099){$('#sum').hidden=true;return null}
  const q={n,from,carry:+$('#qc').value||0},old=data.quota[naming],y=Math.max(Y,from);
  data.quota[naming]=q;const b=balance(naming,y);if(old)data.quota[naming]=old;else delete data.quota[naming];
- $('#sum').hidden=false;$('#sum').innerHTML=`${y} : ${n} ${b.before<0?'−':'+'} ${Math.abs(b.before)} ${y===from?'en réserve':'de report'} − ${b.u} posé${b.u>1?'s':''} = <b>${num(b.left)} restant${Math.abs(b.left)>1?'s':''}</b><br>Week-ends et jours fériés non décomptés`;
+ $('#sum').hidden=false;$('#sum').innerHTML=`${y} : ${n} ${b.before<0?'−':'+'} ${Math.abs(b.before)} ${y===from?'en réserve':'de report'} − ${b.u} posé${b.u>1?'s':''} = <b>${num(b.left)} restant${Math.abs(b.left)>1?'s':''}</b><br>Week-ends, jours fériés et jours offerts non décomptés`;
  return q;
 }
 $('#nf').oninput=quotaForm;
@@ -761,7 +763,8 @@ const errText=e=>e.msg||(e.status===401?'Clé refusée ou expirée. Désactive p
  'Envoi en attente : pas de réseau, ou GitHub ne répond pas.');
 function clean(d){
  if(!d||typeof d.days!=='object'||!d.days||!Array.isArray(d.anniv))throw{msg:'La sauvegarde trouvée est illisible. Rien n’a été remplacé.'};
- const o={days:{},anniv:[],names:{},quota:{},notes:[],rdv:[],acts:[],log:[],kinds:null};
+ const o={days:{},anniv:[],names:{},quota:{},notes:[],rdv:[],acts:[],log:[],kinds:null,free:[]};
+ for(const k of Array.isArray(d.free)?d.free:[])if(/^\d{4}-\d\d-\d\d$/.test(k)&&!o.free.includes(k))o.free.push(k);
  for(const a of Array.isArray(d.acts)?d.acts:[])if(a&&/^x[0-9a-z]{1,12}$/.test(a.id)&&/^#[0-9a-f]{6}$/.test(a.h)&&typeof a.n==='string'&&a.n&&!o.acts.some(x=>x.id===a.id))o.acts.push({id:a.id,n:a.n.slice(0,20),h:a.h,...(typeof a.x==='string'&&a.x?{x:a.x.slice(0,80)}:{})});
  const ids=[...BASE.map(a=>a[0]),...o.acts.map(a=>a.id)],D=/^\d{4}-\d\d-\d\d$/,T=/^([01]\d|2[0-3]):[0-5]\d$/;
  for(const e of Array.isArray(d.log)?d.log:[])if(e&&D.test(e.d)&&(e.k==='a'||e.k==='b')&&(e.m==='j'||e.m==='n')&&Number.isInteger(e.q)&&e.q>0&&e.q<1000)o.log.push({d:e.d,k:e.k,o:e.k==='b'&&e.o?1:0,m:e.m,q:e.q});
@@ -775,7 +778,7 @@ function clean(d){
  return o;
 }
 function merge(a,b){
- const o={days:{...a.days},names:{...b.names,...a.names},quota:{...b.quota,...a.quota},kinds:a.kinds||b.kinds,log:[...a.log,...b.log.filter(x=>!a.log.some(z=>same(z,x)&&z.d===x.d))],acts:[...a.acts,...b.acts.filter(x=>!a.acts.some(z=>z.id===x.id))],rdv:[...a.rdv,...b.rdv.filter(x=>!a.rdv.some(z=>z.d===x.d&&z.s===x.s&&z.t===x.t))],notes:[...a.notes,...b.notes.filter(x=>!a.notes.some(z=>z.c===x.c&&z.a<=x.b&&x.a<=z.b))],anniv:[...a.anniv,...b.anniv.filter(x=>!a.anniv.some(z=>z.d===x.d&&z.n===x.n))]};
+ const o={days:{...a.days},names:{...b.names,...a.names},quota:{...b.quota,...a.quota},kinds:a.kinds||b.kinds,free:[...new Set([...a.free,...b.free])],log:[...a.log,...b.log.filter(x=>!a.log.some(z=>same(z,x)&&z.d===x.d))],acts:[...a.acts,...b.acts.filter(x=>!a.acts.some(z=>z.id===x.id))],rdv:[...a.rdv,...b.rdv.filter(x=>!a.rdv.some(z=>z.d===x.d&&z.s===x.s&&z.t===x.t))],notes:[...a.notes,...b.notes.filter(x=>!a.notes.some(z=>z.c===x.c&&z.a<=x.b&&x.a<=z.b))],anniv:[...a.anniv,...b.anniv.filter(x=>!a.anniv.some(z=>z.d===x.d&&z.n===x.n))]};
  for(const k in b.days)o.days[k]=[...new Set([...(o.days[k]||[]),...b.days[k]])];
  return o;
 }
@@ -819,7 +822,7 @@ $('#off').onsubmit=async e=>{
   if(!/^[\w.-]+\/[\w.-]+$/.test(s.repo))throw{msg:'Écris le dépôt sous la forme pseudo/nom-du-depot.'};
   const r=await api(s,'');
   if(!r.private)throw{msg:'Ce dépôt est public : tout le monde verrait tes activités. Rends-le privé, puis réessaie.'};
-  s.v=2;localStorage.setItem(GH,JSON.stringify(s));$('#tok').value='';status();await sync();
+  s.v=3;localStorage.setItem(GH,JSON.stringify(s));$('#tok').value='';status();await sync();
  }catch(x){$('#info').textContent=errText(x)}
  b.disabled=false;
 };
@@ -841,7 +844,7 @@ if(navigator.standalone===true){
 }
 navigator.storage?.persist?.().catch(()=>{});
 // Une seule fois : relire toute la sauvegarde, pour les informations que l'ancienne version ne gardait pas
-if(ghState()&&ghState().v!==2)ghStore({sha:'',v:2});
+if(ghState()&&ghState().v!==3)ghStore({sha:'',v:3});
 // Animation d'ouverture : les pièces du logo s'attirent comme des aimants et claquent en soulevant de la poussière
 function intro(){
  const box=$('#intro'),cv=box.firstElementChild,g=cv.getContext('2d'),img=new Image();
