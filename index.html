@@ -726,7 +726,7 @@ const GH='planning-github-v1',FILE='planning.json';
 function ghState(){try{return JSON.parse(localStorage.getItem(GH))}catch(e){return null}}
 function ghStore(patch){const s=ghState();if(s)try{localStorage.setItem(GH,JSON.stringify({...s,...patch}))}catch(e){}}
 async function api(s,path,o={}){
- const r=await fetch('https://api.github.com/repos/'+s.repo+path,{...o,cache:'no-store',headers:{Authorization:'Bearer '+s.token,Accept:'application/vnd.github+json'}});
+ const r=await fetch('https://api.github.com/repos/'+s.repo+path,{...o,cache:'no-store',signal:AbortSignal.timeout?.(20000),headers:{Authorization:'Bearer '+s.token,Accept:'application/vnd.github+json'}});
  if(r.status===404&&o.missingOk)return null;
  if(!r.ok)throw Object.assign(Error('GitHub'),{status:r.status});
  return r.json();
@@ -776,7 +776,7 @@ async function sync(){
    ghStore({sha:res.content.sha,dirty:JSON.stringify(data)!==text});
   }
   ghStore({date:Date.now(),error:''});
- }catch(e){ghStore({error:errText(e)})}
+ }catch(e){ghStore({error:errText(e)});if(!e.status&&!e.msg)timer=setTimeout(sync,60000)}
  busy=false;status();
  if(again){again=false;sync()}
 }
@@ -816,6 +816,7 @@ if(navigator.standalone===true){
  };
  fit();for(const e of['resize','orientationchange','pageshow'])addEventListener(e,fit);
 }
+navigator.storage?.persist?.().catch(()=>{});
 // Animation d'ouverture : les pièces du logo s'attirent comme des aimants et claquent en soulevant de la poussière
 function intro(){
  const box=$('#intro'),cv=box.firstElementChild,g=cv.getContext('2d'),img=new Image();
