@@ -94,7 +94,8 @@ main{flex:1;min-height:0;position:relative}
 .mini{display:flex;flex-direction:column;text-align:left;min-height:0;min-width:0}
 .mini b{font-size:16px;font-weight:300;padding-bottom:4px}
 .mini.now b{font-weight:500}
-.mg{flex:1;min-height:0;width:100%;display:grid;grid-template-columns:repeat(7,1fr);grid-template-rows:11px repeat(6,minmax(0,1fr));gap:1.5px}
+.mg{flex:1;min-height:0;width:100%;display:grid;grid-template-columns:9px repeat(7,minmax(0,1fr));grid-template-rows:11px repeat(6,minmax(0,1fr));gap:1.5px}
+.mg small{display:grid;align-items:center;justify-items:start;font-size:7.5px;letter-spacing:-.03em;color:#7f9bad;font-variant-numeric:tabular-nums}.mg small.on{color:var(--ink);font-weight:500}
 .mg u{text-decoration:none;text-align:center;font-size:8.5px;line-height:9px;color:var(--soft)}
 .mg span{position:relative;border-radius:2.5px;background:var(--cell);overflow:hidden;display:flex;flex-direction:column}
 .mg s{position:absolute;left:2px;right:2px;bottom:1px;height:1.5px;border-radius:1px}.mg i{flex:1}.mg .up i:first-child{flex:0 0 66%}.mg i.off{opacity:.12}
@@ -461,10 +462,12 @@ function render(anim=''){
   let h=`<div class="view year ${anim}">`;
   for(let m=0;m<12;m++){
    h+=`<button class="mini${m===now.getMonth()&&Y===now.getFullYear()?' now':''}" data-m="${m}"><b>${MONTHS[m]}</b><div class="mg">`;
+   h+='<small style="grid-area:1/1"></small>';
+   for(let d=1-lead(Y,m),w=2;d<=len(Y,m);d+=7,w++){const n=isoWeek(new Date(Y,m,d)),on=today>=key(Y,m,1)&&today<=key(Y,m,len(Y,m))&&now.getDate()>=d&&now.getDate()<d+7;h+=`<small style="grid-area:${w}/1"${on?' class="on"':''}>${n}</small>`}
    for(const x of 'LMMJVSD')h+=`<u>${x}</u>`;
    for(let d=1;d<=len(Y,m);d++){
     const k=key(Y,m,d),l=get(k),off=brush&&!l.includes(brush);
-    h+=`<span class="${!l.length||off?'':LIGHT.includes(l[0])?'lt':'dk'}${l.length>1?' up':''}${k===today?' now':''}"${d===1?` style="grid-column:${lead(Y,m)+1}"`:''}>${bands(l,brush)}<em>${d}</em>${brush?'':softs(k).slice(0,1).map(a=>`<s style="background:var(--${a})"></s>`).join('')}</span>`;
+    h+=`<span class="${!l.length||off?'':LIGHT.includes(l[0])?'lt':'dk'}${l.length>1?' up':''}${k===today?' now':''}"${d===1?` style="grid-column:${lead(Y,m)+2}"`:''}>${bands(l,brush)}<em>${d}</em>${brush?'':softs(k).slice(0,1).map(a=>`<s style="background:var(--${a})"></s>`).join('')}</span>`;
    }
    h+='</div></button>';
   }
